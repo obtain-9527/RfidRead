@@ -1,0 +1,36 @@
+# ===== .NET 构建输出 =====
+[Bb]in/
+[Oo]bj/
+publish/
+
+# ===== 安装包输出 =====
+installer/output/
+installer/wix/bin/
+installer/wix/obj/
+
+# ===== IDE / 编辑器 =====
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# ===== 运行日志 =====
+logs/
+DsLogs/
+*.log
+
+# ===== 操作系统垃圾文件 =====
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ===== 临时/备份文件 =====
+*.bak
+*~
+
+# 注意：RfidReads/libs/ 内含 GReaderApi.dll、JRE、ds-sdk-admin.jar 等运行时依赖，
+# 编译必需，需随仓库上传。若仓库体积受限，建议改用 Git LFS 管理（勿直接忽略，
+# 否则克隆后无法编译）。

@@ -1,0 +1,24 @@
+<Project Sdk="WixToolset.Sdk/4.0.1">
+
+  <PropertyGroup>
+    <OutputName>RfidReads-Setup-1.0.0</OutputName>
+    <OutputType>Package</OutputType>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 防火墙规则需要 util 扩展 -->
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 自动收割 dotnet publish 输出目录（含 libs/JRE 全部文件） -->
+    <HarvestDirectory Include="..\..\publish">
+      <ComponentGroupName>PublishComponents</ComponentGroupName>
+      <DirectoryRefId>INSTALLFOLDER</DirectoryRefId>
+      <AutogenerateGuids>true</AutogenerateGuids>
+      <KeepEmptyDirectories>false</KeepEmptyDirectories>
+    </HarvestDirectory>
+  </ItemGroup>
+
+</Project>

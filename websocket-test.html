@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>RfidReads WebSocket 测试客户端</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Microsoft YaHei", sans-serif; background: #1e272e; color: #d2dae2; padding: 16px; }
+    h1 { font-size: 18px; color: #ffffff; margin-bottom: 12px; }
+    #controls { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    #url { flex: 1; min-width: 260px; padding: 8px 10px; border: 1px solid #57606f; border-radius: 4px; background: #2f3640; color: #d2dae2; font-family: Consolas, monospace; }
+    button { padding: 8px 18px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    #btnConnect { background: #2ecc71; color: #fff; }
+    #btnConnect:disabled { background: #555; cursor: not-allowed; }
+    #btnDisconnect { background: #e74c3c; color: #fff; }
+    #btnDisconnect:disabled { background: #555; cursor: not-allowed; }
+    #btnClear { background: #7f8fa6; color: #fff; }
+    #stats { margin-bottom: 10px; padding: 8px 12px; background: #2f3640; border-radius: 4px; font-size: 13px; }
+    #stats b { color: #4cd137; }
+    #stats .full { color: #e67e22; }
+    #hint { margin-bottom: 10px; font-size: 12px; color: #808e9b; }
+    #log { height: calc(100vh - 210px); overflow-y: auto; background: #141a21; border: 1px solid #333; border-radius: 4px; padding: 8px; font-family: Consolas, monospace; font-size: 13px; }
+    .msg { padding: 3px 0; border-bottom: 1px solid #22282f; }
+    .msg .time { color: #7f8fa6; margin-right: 8px; }
+    .msg .epc { color: #4cd137; font-weight: bold; }
+    .msg .tid { color: #00a8ff; }
+    .msg .meta { color: #f5f6fa; }
+    .msg .isNew1 { color: #e84118; font-weight: bold; }
+    .msg .raw { color: #57606f; display: block; margin-top: 2px; word-break: break-all; }
+    .sys { color: #fbc531; padding: 3px 0; }
+    .err { color: #e84118; padding: 3px 0; }
+</style>
+</head>
+<body>
+    <h1>📡 RfidReads WebSocket 测试客户端 (端口 45000，最多 5 个订阅者)</h1>
+
+    <div id="controls">
+        <input id="url" value="ws://localhost:45000/" spellcheck="false">
+        <button id="btnConnect" onclick="connect()">连接</button>
+        <button id="btnDisconnect" onclick="disconnect()" disabled>断开</button>
+        <button id="btnClear" onclick="clearLog()">清空日志</button>
+    </div>
+
+    <div id="stats">状态: <b id="stStatus">未连接</b> ｜ 已接收: <b id="stCount">0</b> 条 ｜ 唯一 EPC: <b id="stEpc">0</b> 个</div>
+    <div id="hint">提示：本页面同时只能保持 1 个连接。如需测试"最多 5 个订阅者"上限，请将本文件多开几个浏览器标签页分别连接，第 6 个连接会被服务端拒绝并推送 error 消息。</div>
+
+    <div id="log"></div>
+
+<script>
+    var ws = null;
+    var msgCount = 0;
+    var epcSet = new Set();
+    var logEl = document.getElementById('log');
+
+    function now() { return new Date().toLocaleTimeString('zh-CN', { hour12: false }); }
+
+    function appendLine(html, cls) {
+        var div = document.createElement('div');
+        div.className = cls || '';
+        div.innerHTML = html;
+        logEl.appendChild(div);
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(text, color) {
+        var el = document.getElementById('stStatus');
+        el.textContent = text;
+        el.style.color = color;
+    }
+
+    function connect() {
+        var url = document.getElementById('url').value.trim();
+        if (!url) { appendLine('[' + now() + '] ❌ 请输入 WebSocket 地址', 'err'); return; }
+
+        appendLine('[' + now() + '] 🔌 正在连接 ' + url + ' ...', 'sys');
+        try { ws = new WebSocket(url); }
+        catch (e) { appendLine('[' + now() + '] ❌ 地址无效: ' + e.message, 'err'); return; }
+
+        ws.onopen = function () {
+            setStatus('已连接 🟢', '#4cd137');
+            document.getElementById('btnConnect').disabled = true;
+            document.getElementById('btnDisconnect').disabled = false;
+            appendLine('[' + now() + '] ✅ 连接成功，等待 RFID 标签数据...', 'sys');
+        };
+
+        ws.onmessage = function (event) {
+            msgCount++;
+            document.getElementById('stCount').textContent = msgCount;
+
+            var raw = event.data;
+            var isNew;
+            try {
+                var data = JSON.parse(raw);
+                if (data.error) {
+                    // 服务端拒绝（订阅者已满）
+                    appendLine('[' + now() + '] ⚠️ 服务端消息: ' + raw, 'err');
+                    return;
+                }
+                if (data.epc) {
+                    if (!epcSet.has(data.epc)) { epcSet.add(data.epc); }
+                    document.getElementById('stEpc').textContent = epcSet.size;
+                    isNew = data.isNew ? '<span class="isNew1">[新]</span>' : '[重复]';
+                    appendLine(
+                        '<span class="time">[' + now() + ']</span>' + isNew +
+                        ' <span class="epc">EPC:' + data.epc + '</span>' +
+                        ' ｜ <span class="tid">TID:' + (data.tid || '-') + '</span>' +
+                        ' ｜ <span class="meta">天线:' + data.antenna + ' RSSI:' + data.rssi + ' 标签时间:' + data.timestamp + '</span>' +
+                        '<span class="raw">' + raw + '</span>'
+                    );
+                } else {
+                    appendLine('[' + now() + '] 📩 ' + raw);
+                }
+            } catch (e) {
+                appendLine('[' + now() + '] 📩 (非JSON) ' + raw);
+            }
+        };
+
+        ws.onerror = function () {
+            appendLine('[' + now() + '] ❌ 连接发生错误（服务未启动或地址不正确）', 'err');
+        };
+
+        ws.onclose = function (event) {
+            setStatus('已断开 🔴', '#e84118');
+            document.getElementById('btnConnect').disabled = false;
+            document.getElementById('btnDisconnect').disabled = true;
+            var reason = event.reason ? ('，原因: ' + event.reason) : '';
+            appendLine('[' + now() + '] 🔴 连接已关闭 (code=' + event.code + reason + ')', 'sys');
+            ws = null;
+        };
+    }
+
+    function disconnect() {
+        if (ws) { ws.close(1000, 'client close'); }
+    }
+
+    function clearLog() {
+        logEl.innerHTML = '';
+        msgCount = 0;
+        epcSet.clear();
+        document.getElementById('stCount').textContent = 0;
+        document.getElementById('stEpc').textContent = 0;
+    }
+</script>
+</body>
+</html>

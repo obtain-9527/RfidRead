@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net6.0-windows</TargetFramework>
+        <Nullable>enable</Nullable>
+        <UseWindowsForms>true</UseWindowsForms>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- 打包后的 exe 图标（资源管理器/任务栏） -->
+        <ApplicationIcon>app.ico</ApplicationIcon>
+    </PropertyGroup>
+    <!-- 或者在项目文件中添加 -->
+    <ItemGroup>
+        <Reference Include="GDotnet.Reader.Api">
+            <HintPath>libs\GReaderApi.dll</HintPath>
+            <Private>True</Private>
+        </Reference>
+    </ItemGroup>
+    <ItemGroup>
+      <Compile Update="MainForm.cs">
+        <SubType>Form</SubType>
+      </Compile>
+      <Compile Update="FormView.cs">
+        <SubType>Form</SubType>
+      </Compile>
+    </ItemGroup>
+    <!-- 应用图标：嵌入程序集，供 FormView 标题栏/任务栏使用 -->
+    <ItemGroup>
+      <EmbeddedResource Include="app.ico" />
+    </ItemGroup>
+    <!-- 确保libs文件夹被复制到输出目录 -->
+    <ItemGroup>
+        <None Update="libs\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+</Project>

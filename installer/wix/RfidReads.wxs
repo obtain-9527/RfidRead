@@ -1,0 +1,69 @@
+﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="RFID 标签读取器"
+           Manufacturer="RfidReads"
+           Version="1.0.0"
+           UpgradeCode="B4F2C9D7-8A3E-4F1B-9C6D-2E8A5F0B7C13"
+           Scope="perMachine"
+           Language="2052"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="RFID 标签读取器与服务管理安装包" />
+
+    <!-- 新版本覆盖安装，禁止降级 -->
+    <MajorUpgrade DowngradeErrorMessage="检测到已安装更新版本，无法降级安装。请先卸载新版本。" />
+
+    <!-- 压缩包内嵌 -->
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- 控制面板"程序和功能"卸载图标 -->
+    <Icon Id="AppIcon" SourceFile="..\..\RfidReads\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="RfidReads" />
+    </StandardDirectory>
+
+    <!-- 开始菜单快捷方式 -->
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="1A9C4E6B-2D7F-4A58-8E30-C6B9D4F1A273">
+      <RegistryValue Root="HKLM" Key="Software\RfidReads" Name="StartMenuShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+      <Shortcut Id="StartMenuRfidReads" Name="RFID 标签读取器"
+                Target="[INSTALLFOLDER]RfidReads.exe" WorkingDirectory="INSTALLFOLDER" />
+    </Component>
+
+    <!-- 防火墙放行：主程序 + Java 服务（端口 8000/45000 首次运行不再弹窗） -->
+    <Component Id="FirewallRules" Directory="INSTALLFOLDER" Guid="7C1E9A2F-4B8D-4E3C-9F06-1D5A8B2C7E90">
+      <RegistryValue Root="HKLM" Key="Software\RfidReads" Name="FirewallConfigured"
+                     Type="integer" Value="1" KeyPath="yes" />
+      <util:FirewallException Id="FwApp" Name="RfidReads-App" Scope="any"
+                              Program="[INSTALLFOLDER]RfidReads.exe" />
+      <util:FirewallException Id="FwJava" Name="RfidReads-Java" Scope="any"
+                              Program="[INSTALLFOLDER]libs\runtime\bin\java.exe" />
+    </Component>
+
+    <!-- 可选：局域网订阅 WebSocket（静默安装时传 LOCALWS=1 启用） -->
+    <SetProperty Id="AddUrlAcl"
+                 Value="&quot;[SystemFolder]netsh.exe&quot; http add urlacl url=http://+:45000/ sddl=D:(A;;GX;;;WD)"
+                 Before="AddUrlAcl" Sequence="execute" />
+    <CustomAction Id="AddUrlAcl" BinaryRef="Wix4UtilCA" DllEntry="WixQuietExec"
+                  Execute="deferred" Return="ignore" Impersonate="no" />
+    <SetProperty Id="DelUrlAcl"
+                 Value="&quot;[SystemFolder]netsh.exe&quot; http delete urlacl url=http://+:45000/"
+                 Before="DelUrlAcl" Sequence="execute" />
+    <CustomAction Id="DelUrlAcl" BinaryRef="Wix4UtilCA" DllEntry="WixQuietExec"
+                  Execute="deferred" Return="ignore" Impersonate="no" />
+
+    <InstallExecuteSequence>
+      <Custom Action="AddUrlAcl" After="InstallFiles">NOT Installed AND LOCALWS="1"</Custom>
+      <Custom Action="DelUrlAcl" Before="RemoveFiles">REMOVE~="ALL"</Custom>
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Title="RfidReads" Level="1">
+      <ComponentGroupRef Id="PublishComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="FirewallRules" />
+    </Feature>
+  </Package>
+</Wix>
