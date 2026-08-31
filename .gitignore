@@ -1,5 +1,9 @@
 # ===== .NET 构建输出 =====
+# 忽略所有 bin/Bin 目录
 [Bb]in/
+
+# 但保留 libs 目录下的 bin（取反）
+!/RfidReads/libs/runtime/[Bb]in/
 [Oo]bj/
 publish/
 
