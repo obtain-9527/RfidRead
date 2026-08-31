@@ -641,6 +641,7 @@ public partial class FormView : Form
                 rfidClient.SendSynMsg(msgBaseStop);
                 isRfidReading = false;
                 AppendRfidLog("⏹ RFID读取已停止", Color.Orange);
+                rfidClient.Close();
             }
         }
         catch (Exception ex)
